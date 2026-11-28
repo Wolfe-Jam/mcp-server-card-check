@@ -2,10 +2,11 @@
 // Read-only by construction: the fetch passed to the checker refuses anything but GET / OPTIONS,
 // so the transport tier (a POST ping) is recorded as "skip" and nothing is ever sent to an MCP endpoint.
 // Resumable: results append to data/census.jsonl; URLs already there are skipped.
-import { readFileSync, appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { readFileSync, appendFileSync, existsSync, writeFileSync, renameSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormatsModule from "ajv-formats";
-import { checkDiscovery } from "../../dist/discovery.js";
+// CENSUS_CHECKER points at another build of the checker (the tests use src/ through tsx).
+const { checkDiscovery } = await import(process.env.CENSUS_CHECKER ?? "../../dist/discovery.js");
 import { inShard } from "./shard.mjs";
 
 const UA = "server-card-check census (read-only SEP-2127 survey; +https://github.com/Wolfe-Jam/mcp-server-card-check)";
@@ -53,40 +54,56 @@ async function probe(s) {
 }
 
 let n = 0;
-const limitedRows = [];
 async function worker() {
   while (queue.length) {
     const s = queue.shift();
-    const row = await probe(s);
-    if (row.rate_limited) limitedRows.push(s);
-    appendFileSync(OUT, JSON.stringify(row) + "\n");
+    appendFileSync(OUT, JSON.stringify(await probe(s)) + "\n");
     if (++n % 100 === 0) console.log(`${n} checked`);
   }
 }
 await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 console.log(`done: ${n} this run`);
 
-// Second pass, gentle: the rows a rate limit left unchecked, one at a time with a pause, so the
-// census doesn't measure its own load. A row is replaced only when fewer checks stay unchecked.
-// RECHECK_PAUSE_MS (default 2000) sets the pause; RECHECK=0 turns the pass off.
+// Second pass, gentle: the rows a rate limit left unchecked get one more look, one at a time with
+// a pause, so the census doesn't measure its own load. "One at a time" is per job: a split run has
+// one re-check per shard. The list comes from the whole file, so a resumed run re-checks rows an
+// earlier run left rate-limited. RECHECK_PAUSE_MS (default 2000) sets the pause; RECHECK=0 = off.
+const readRows = () => readFileSync(OUT, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+const unchecked = (row) => row.rate_limited?.length ?? 0;
+// A re-check replaces a row only when it keeps what the row had (the same card, still JSON) and
+// leaves fewer checks unchecked: a re-probe that lost the card to a timeout or a 429 never wins.
+const improves = (old, next) => {
+  if (next.error || unchecked(next) >= unchecked(old)) return false;
+  const hadCard = old.status?.["card.json"] === "pass";
+  if (hadCard) return next.status?.["card.json"] === "pass" && next.card_url === old.card_url;
+  return true; // the old row had no card (card.found rate-limited): any better answer is better
+};
+// Atomic: write a temp file, then rename over the census file, so a kill never truncates it.
+const save = (rows) => {
+  writeFileSync(OUT + ".tmp", rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  renameSync(OUT + ".tmp", OUT);
+};
 const pause = Number(process.env.RECHECK_PAUSE_MS ?? 2000);
-if (process.env.RECHECK !== "0" && limitedRows.length) {
-  console.log(`re-checking ${limitedRows.length} rate-limited row(s), one at a time, ${pause} ms apart`);
-  const better = new Map();
-  for (const s of limitedRows) {
+const inThisJob = new Set(reg.servers.filter((s) => !split || inShard(s.url, split, shard)).map((s) => s.url));
+const toRecheck = process.env.RECHECK === "0" ? [] : readRows().filter((r) => unchecked(r) && inThisJob.has(r.url));
+if (toRecheck.length) {
+  console.log(`re-checking ${toRecheck.length} rate-limited row(s), one at a time, ${pause} ms apart`);
+  let replaced = 0, cleared = 0, pending = new Map();
+  const flush = () => {
+    if (!pending.size) return;
+    save(readRows().map((row) => pending.get(row.url) ?? row));
+    pending = new Map();
+  };
+  for (const [i, old] of toRecheck.entries()) {
     await new Promise((ok) => setTimeout(ok, pause));
-    const again = await probe(s);
-    if (!again.error) better.set(s.url, again);
+    const next = await probe(old);
+    if (improves(old, next)) {
+      pending.set(old.url, next);
+      replaced++;
+      if (!unchecked(next)) cleared++;
+    }
+    if ((i + 1) % 100 === 0) flush(); // keep progress if the job is stopped mid-pass
   }
-  const lines = readFileSync(OUT, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
-  let replaced = 0, cleared = 0;
-  const out = lines.map((row) => {
-    const b = better.get(row.url);
-    if (!b || (b.rate_limited?.length ?? 0) >= (row.rate_limited?.length ?? 0)) return row;
-    replaced++;
-    if (!b.rate_limited) cleared++;
-    return b;
-  });
-  writeFileSync(OUT, out.map((r) => JSON.stringify(r)).join("\n") + "\n");
-  console.log(`re-check: ${replaced} row(s) improved, ${cleared} now fully checked, ${limitedRows.length - cleared} still rate-limited`);
+  flush();
+  console.log(`re-check: ${replaced} row(s) improved, ${cleared} now fully checked, ${toRecheck.length - cleared} still rate-limited`);
 }

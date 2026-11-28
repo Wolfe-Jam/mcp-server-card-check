@@ -438,6 +438,21 @@ test("CORS: a 429 is retried once, then left as not checked (a rate limit is not
   }
 });
 
+test("card.found: every card location answering 429 is not checked; a plain 404 still fails", async () => {
+  const serve = (code: 429 | 404) => {
+    const app = new Hono();
+    app.get("/mcp/server-card", (c) => {
+      c.header("Retry-After", "0");
+      return c.body(null, code);
+    });
+    return checkDiscovery({ mcpUrl: "https://wx.example.com/mcp" }, { fetch: via(app) });
+  };
+  const limited = await serve(429);
+  assert.equal(status(limited, "card.found"), "skip");
+  assert.equal(limited.results.find((x) => x.id === "card.found")?.detail, "rate-limited (HTTP 429): not checked");
+  assert.equal(status(await serve(404), "card.found"), "fail");
+});
+
 test("catalog.links: links that only hit a rate limit are not checked; a real broken link still fails", async () => {
   const serve = (alsoBroken: boolean) => {
     const app = new Hono();

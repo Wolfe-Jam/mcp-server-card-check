@@ -457,8 +457,10 @@ export async function checkDiscovery(
   let cardUrl: string | null = null;
   let cardRes: Fetched | null = null;
   let fallback: { u: string; r: Fetched } | null = null;
+  let cardLimited = 0;
   for (const u of candidates) {
     const r = await get(u, { Accept: SERVER_CARD_TYPE });
+    if (r?.status === 429) cardLimited++;
     if (!r || r.status !== 200) continue;
     // A card at the explicit or default location is this server's; one found through the
     // catalog counts only if it lists this endpoint (else it is kept as a last resort).
@@ -476,7 +478,11 @@ export async function checkDiscovery(
 
   // ── Tier: card ────────────────────────────────────────────────────────────
   const card = cardRes ? parseJson(cardRes.text) : inlineCard;
-  if (card === undefined && !cardRes) {
+  if (card === undefined && !cardRes && cardLimited && cardLimited === candidates.length) {
+    // Every place the card could be answered 429: the server's rate limit, not an absent card.
+    add("card", "should", "card.found", "A Server Card is published (hosted or in the catalog)", "skip",
+      "rate-limited (HTTP 429): not checked");
+  } else if (card === undefined && !cardRes) {
     add("card", "should", "card.found", "A Server Card is published (hosted or in the catalog)", "fail",
       `none at ${candidates.join(", ")}`);
   } else {
