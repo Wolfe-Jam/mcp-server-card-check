@@ -9,7 +9,8 @@ A read-only census of every MCP Registry entry with a remote endpoint, checked f
    - the card at `<url>/server-card`, else the AI Catalog's card entry at `/.well-known/ai-catalog.json`;
    - schema validity, the hosting headers (CORS, caching), and the catalog.
 3. **Read-only.** GET and OPTIONS only. The transport checks (POST) are skipped for every endpoint. One pass, at most 16 requests in flight, a 10-second timeout, and a User-Agent naming this repository.
-4. **Counting.** A *card* is a 200 response at a card location that parses as JSON. A *valid card* also passes the v1 schema. Endpoints that answer 200 with something that isn't JSON (catch-all pages) are counted separately.
+4. **Rate limits** (from the 2026-12-04 run, checker 0.7.3). A request answered HTTP 429 is retried once; if it is still 429, the checks that read it are recorded as not checked (`skip`), not failed, and listed in the row's `rate_limited`. After the main pass, each job re-checks those rows once more, one at a time with a 2-second pause. `json_cards_cors_rate_limited` counts the cards whose CORS still couldn't be read. Earlier runs counted a 429 as a CORS failure: on 2026-11-25, 939 of one publisher's 1,230 JSON cards (`io.usefulapi`) failed CORS on a 429 to the census's own requests, and on 2026-11-27, 1,417 of 1,506. Their CORS figures are lower bounds; the pass counts keep the same method, so the runs still compare.
+5. **Counting.** A *card* is a 200 response at a card location that parses as JSON. A *valid card* also passes the v1 schema. Endpoints that answer 200 with something that isn't JSON (catch-all pages) are counted separately.
 
 ## Results, 2026-10-12
 

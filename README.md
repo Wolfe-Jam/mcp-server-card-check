@@ -55,7 +55,7 @@ Node 22 or later. The package installs two commands, `server-card-check` and `mc
 **Example output** (abridged):
 
 ```
-server-card-check 0.7.2 · https://your-server.example.com/mcp
+server-card-check 0.7.3 · https://your-server.example.com/mcp
 card: https://your-server.example.com/mcp/server-card · catalog: https://your-server.example.com/.well-known/ai-catalog.json
 
 CARD
@@ -190,7 +190,7 @@ The card is validated against the v1 Server Card schema at [ext-server-card@28db
 
 Notes on seven checks:
 
-**"skip" means not checked, never passed.** A check skips when there is nothing to check (no hosted card, no catalog) or when the server answers HTTP 429 after one retry: a rate limit says nothing about the card, so CORS, ETag and catalog-link checks are left unchecked rather than failed. A server that always answers 429 is not shown to meet those MUSTs; it just isn't measured.
+**"skip" means not checked, never passed.** A check skips when there is nothing to check (no hosted card, no catalog) or when the server answers HTTP 429 after one retry: a rate limit says nothing about the card, so the CORS, ETag, catalog-link and card-found checks are left unchecked rather than failed. A server that always answers 429 is not shown to meet those MUSTs; it just isn't measured.
 
 - **`card.no-secrets`** looks for credential *values*: a value under a secret-named key, known token shapes, `Bearer <token>` where a header value would go, a pre-set value on an `isSecret` input. Placeholders (`{token}`, `<key>`, `YOUR_API_KEY`, `xxxx`) and prose that mentions auth pass.
 - **`card.protocol-versions`** fails values that are not dates, and dates on or before the newest released MCP version that were never released. Newer dates pass, so a future MCP release doesn't make the checker wrong.
@@ -202,7 +202,7 @@ Notes on seven checks:
 
 ## Census
 
-[`docs/reference.md`](docs/reference.md) records a read-only census of every MCP Registry remote server, run with this checker since 2026-10-12 with the same method each time, and how to repeat it.
+[`docs/reference.md`](docs/reference.md) records a read-only census of every MCP Registry remote server, run with this checker since 2026-10-12, its method (one change, for rate limits, from 2026-12-04), and how to repeat it.
 
 ## Contributing
 

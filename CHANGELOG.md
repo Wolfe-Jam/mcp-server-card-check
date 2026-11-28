@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.3 — 2026-11-28
+
+A rate limit (HTTP 429) is no longer counted as a failure. 44 checks, 121 tests.
 
 - **A 429 is a rate limit, not a missing header.** A request answered 429 is retried once, after `Retry-After` (capped at 5 s). If it is still 429, the CORS checks that read it (`hosting.cors-origin` and `-expose` from the GET with `Origin`; `-methods`, `-headers` and `-preflight` from the preflight) are left as **skip** ("rate-limited (HTTP 429): not checked"), not fail. Found in the 2026-11-27 census: 240 of the 244 cards that "lost" CORS since 11-25 were one publisher's preflights answered 429. The census summary gains `json_cards_cors_rate_limited`, the cards whose CORS couldn't be read.
 - **Follow-ups from review.** A 429 with no `Retry-After` now waits 1 s before the retry (it retried at once). `hosting.etag` and `catalog.links` treat a 429 the same way (a real broken link still fails). The census re-checks rate-limited rows once more at the end, one at a time with a pause (`RECHECK_PAUSE_MS`, default 2000; `RECHECK=0` turns it off), and each row records the checks left unchecked in `rate_limited`. `json_cards_cors_rate_limited` counts hosted cards only (it also counted catalog-inline cards, 50 a run). README: "skip" means not checked, never passed.
