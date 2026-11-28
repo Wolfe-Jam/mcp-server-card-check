@@ -51,11 +51,14 @@ if (cards.some((r) => st(r, "hosting.cors-methods"))) {
   S.json_cards_with_all_four_cors = cards.filter((r) =>
     ["hosting.cors-origin", "hosting.cors-methods", "hosting.cors-headers", "hosting.cors-expose"].every((k) => st(r, k) === "pass")).length;
   S.json_cards_with_preflight_ok = cards.filter((r) => st(r, "hosting.cors-preflight") === "pass").length;
-  // From the release after 0.7.2, a 429 (after one retry) leaves a CORS check "skip", not "fail": count the cards
-  // whose CORS couldn't be read, so the figures above say how much the run didn't see.
-  S.json_cards_cors_rate_limited = cards.filter((r) =>
-    ["hosting.cors-origin", "hosting.cors-methods", "hosting.cors-headers", "hosting.cors-expose", "hosting.cors-preflight"]
-      .some((k) => st(r, k) === "skip")).length;
+  // From the release after 0.7.2, a 429 (after one retry, and the census's slow re-check) leaves
+  // a CORS check "skip", not "fail": count the hosted cards whose CORS couldn't be read, so the
+  // figures above say how much the run didn't see. Rows record it in `rate_limited`; older rows
+  // fall back to a CORS skip on a hosted card (a catalog-inline card skips every hosting check).
+  const CORS = ["hosting.cors-origin", "hosting.cors-methods", "hosting.cors-headers", "hosting.cors-expose", "hosting.cors-preflight"];
+  S.json_cards_cors_rate_limited = cards.filter((r) => r.rate_limited
+    ? r.rate_limited.some((k) => CORS.includes(k))
+    : st(r, "hosting.content-type") !== "skip" && CORS.some((k) => st(r, k) === "skip")).length;
 }
 // AI Catalog v0.9 counts, for runs from 0.6.0 (which added catalog.spec-version-released and the
 // trust-manifest checks). A catalog lives at the host's /.well-known/ai-catalog.json, so it is

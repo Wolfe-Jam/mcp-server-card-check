@@ -383,6 +383,43 @@ test("CORS: a 429 is retried once, then left as not checked (a rate limit is not
   }
   assert.equal(always.mustFailures, 0);
 
+  // No Retry-After: the retry waits about 1 s (not 0), then reads the answer.
+  {
+    let n = 0;
+    const app = new Hono();
+    app.get("/mcp/server-card", (c) => {
+      c.header("Access-Control-Allow-Origin", "*");
+      return c.json(goodCard("https://wx.example.com/mcp"));
+    });
+    const seen: number[] = [];
+    app.options("/mcp/server-card", (c) => {
+      seen.push(Date.now());
+      if (n++ < 1) return c.body(null, 429);
+      c.header("Access-Control-Allow-Origin", "*");
+      c.header("Access-Control-Allow-Methods", "GET");
+      c.header("Access-Control-Allow-Headers", "Content-Type, If-None-Match");
+      return c.body(null, 204);
+    });
+    const r = await checkDiscovery({ mcpUrl: "https://wx.example.com/mcp" }, { fetch: via(app) });
+    assert.equal(status(r, "hosting.cors-preflight"), "pass");
+    assert.ok(seen[1] - seen[0] >= 900, `retried after ${seen[1] - seen[0]} ms`);
+  }
+
+  // A 429 on the If-None-Match request leaves hosting.etag not checked.
+  {
+    const app = new Hono();
+    app.get("/mcp/server-card", (c) => {
+      if (c.req.header("if-none-match")) {
+        c.header("Retry-After", "0");
+        return c.body(null, 429);
+      }
+      c.header("ETag", '"v1"');
+      return c.json(goodCard("https://wx.example.com/mcp"));
+    });
+    const r = await checkDiscovery({ mcpUrl: "https://wx.example.com/mcp" }, { fetch: via(app) });
+    assert.equal(status(r, "hosting.etag"), "skip");
+  }
+
   // A 429 on the GET with Origin leaves cors-origin and cors-expose not checked.
   {
     let n = 0;
@@ -399,6 +436,28 @@ test("CORS: a 429 is retried once, then left as not checked (a rate limit is not
     assert.equal(status(r, "hosting.cors-origin"), "skip");
     assert.equal(status(r, "hosting.cors-expose"), "skip");
   }
+});
+
+test("catalog.links: links that only hit a rate limit are not checked; a real broken link still fails", async () => {
+  const serve = (alsoBroken: boolean) => {
+    const app = new Hono();
+    app.get("/.well-known/ai-catalog.json", (c) => {
+      c.header("Content-Type", AI_CATALOG_TYPE);
+      const entries = [{ identifier: "urn:air:example.com:a", type: "text/markdown", url: "/a.md" }];
+      if (alsoBroken) entries.push({ identifier: "urn:air:example.com:b", type: "text/markdown", url: "/missing.md" });
+      return c.body(JSON.stringify({ specVersion: "0.9", entries }));
+    });
+    app.get("/a.md", (c) => {
+      c.header("Retry-After", "0");
+      return c.body(null, 429);
+    });
+    return checkDiscovery({ mcpUrl: "https://example.com/mcp" }, { fetch: via(app) });
+  };
+  assert.equal(status(await serve(false), "catalog.links"), "skip");
+  const both = await serve(true);
+  assert.equal(status(both, "catalog.links"), "fail");
+  assert.match(both.results.find((x) => x.id === "catalog.links")?.detail ?? "", /missing\.md → HTTP 404/);
+  assert.doesNotMatch(both.results.find((x) => x.id === "catalog.links")?.detail ?? "", /a\.md/);
 });
 
 test("CORS preflight: Allow-Methods / Allow-Headers / Allow-Origin are read from the preflight; * counts", async () => {

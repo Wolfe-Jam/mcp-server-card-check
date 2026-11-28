@@ -407,9 +407,11 @@ export async function checkDiscovery(
     try {
       let r = await doFetch(url, { method, headers, signal: AbortSignal.timeout(timeoutMs) });
       if (r.status === 429) {
-        const after = Number(r.headers.get("retry-after"));
+        // Retry-After in seconds; absent or an HTTP-date → 1 s.
+        const raw = r.headers.get("retry-after")?.trim() ?? "";
+        const after = /^\d+$/.test(raw) ? Number(raw) * 1000 : 1_000;
         await r.body?.cancel();
-        await new Promise((ok) => setTimeout(ok, Number.isFinite(after) && after >= 0 ? Math.min(after * 1000, RETRY_CAP_MS) : 1_000));
+        await new Promise((ok) => setTimeout(ok, Math.min(after, RETRY_CAP_MS)));
         r = await doFetch(url, { method, headers, signal: AbortSignal.timeout(timeoutMs) });
       }
       if (method === "OPTIONS") {
@@ -620,7 +622,8 @@ export async function checkDiscovery(
 
     const etag = h.get("etag");
     const again = etag ? await get(cardUrl, { "If-None-Match": etag }) : null;
-    check("hosting", "should", "hosting.etag", T("hosting.etag"), !!etag && again?.status === 304,
+    if (etag && again?.status === 429) add("hosting", "should", "hosting.etag", T("hosting.etag"), "skip", limited);
+    else check("hosting", "should", "hosting.etag", T("hosting.etag"), !!etag && again?.status === 304,
       etag ? `If-None-Match answered ${again?.status}` : "no ETag header");
 
     const u = new URL(cardUrl);
@@ -754,14 +757,18 @@ export async function checkDiscovery(
       add("catalog", t(11)[0], t(11)[1], t(11)[2], "skip", "no entry has a url");
     } else {
       const broken: string[] = [];
+      let rateLimited = 0;
       for (const e of linked) {
         const u = new URL(e.url as string, catalogUrl).href;
         const r = await get(u, { Accept: String(e.type) });
         const rt = (r?.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-        if (!r || r.status !== 200) broken.push(`${u} → ${r ? `HTTP ${r.status}` : "unreachable"}`);
+        if (r?.status === 429) rateLimited++;
+        else if (!r || r.status !== 200) broken.push(`${u} → ${r ? `HTTP ${r.status}` : "unreachable"}`);
         else if (rt !== String(e.type).toLowerCase()) broken.push(`${u} → "${rt}"`);
       }
-      check("catalog", t(11)[0], t(11)[1], t(11)[2], broken.length === 0, broken.join("; "));
+      // A real broken link fails; links that only hit a rate limit leave the check not checked.
+      if (!broken.length && rateLimited) add("catalog", t(11)[0], t(11)[1], t(11)[2], "skip", "rate-limited (HTTP 429): not checked");
+      else check("catalog", t(11)[0], t(11)[1], t(11)[2], broken.length === 0, broken.join("; "));
     }
 
     // AI Catalog § Version Format and § Producer Behavior ("SHOULD NOT set specVersion to a
