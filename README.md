@@ -190,6 +190,8 @@ The card is validated against the v1 Server Card schema at [ext-server-card@28db
 
 Notes on seven checks:
 
+**"skip" means not checked, never passed.** A check skips when there is nothing to check (no hosted card, no catalog) or when the server answers HTTP 429 after one retry: a rate limit says nothing about the card, so CORS, ETag and catalog-link checks are left unchecked rather than failed. A server that always answers 429 is not shown to meet those MUSTs; it just isn't measured.
+
 - **`card.no-secrets`** looks for credential *values*: a value under a secret-named key, known token shapes, `Bearer <token>` where a header value would go, a pre-set value on an `isSecret` input. Placeholders (`{token}`, `<key>`, `YOUR_API_KEY`, `xxxx`) and prose that mentions auth pass.
 - **`card.protocol-versions`** fails values that are not dates, and dates on or before the newest released MCP version that were never released. Newer dates pass, so a future MCP release doesn't make the checker wrong.
 - **`catalog.spec-version-released`** (SHOULD) passes the AI Catalog versions released so far: `0.9`, the release candidate (2026-11-22). A catalog that says `"1.0"` claims a version that isn't published yet. Drafts before v0.9 used `"1.0"` in every example, so catalogs written from them fail this check until they move to `"0.9"`; it's a SHOULD, so the exit code doesn't change. The list grows with each release.
