@@ -1,0 +1,12 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Server Card Check",
+  "description": "Checks an MCP server's Server Card (SEP-2127) and AI Catalog discovery against the spec, rule by rule: each result says MUST or SHOULD, pass or fail, why, and the spec section. CLI (npx mcp-server-card-check), library, and a web checker.",
+  "excludeFolders": [".github", "test", "scripts", "worker", "dist", "node_modules", "docs/census", "schema"],
+  "excludeFiles": ["CHANGELOG.md", "LICENSE", "CONTRIBUTING.md"],
+  "rules": [
+    "Run npx mcp-server-card-check <mcp-url> against a server's MCP endpoint; it exits 1 on any MUST failure, so it can gate CI.",
+    "Use --transport only when connecting to the live server is wanted: by default the checker is read-only (GET and OPTIONS).",
+    "A skipped check means not checked, never passed: for example a server that answers HTTP 429 to the CORS preflight."
+  ]
+}
