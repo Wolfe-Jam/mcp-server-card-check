@@ -1,0 +1,34 @@
+{
+  "checker_version": "0.7.3",
+  "checked": 60102,
+  "top_publishers": [
+    {
+      "namespace": "io.usefulapi",
+      "valid_cards": 2039
+    },
+    {
+      "namespace": "dev.cotlet",
+      "valid_cards": 984
+    },
+    {
+      "namespace": "app.openkrill",
+      "valid_cards": 35
+    }
+  ],
+  "without_top_three": {
+    "endpoints_checked": 57010,
+    "valid_cards": 3009,
+    "valid_pct_of_endpoints": 5.28,
+    "hosts_checked": 45901,
+    "hosts_with_valid_card": 2654,
+    "valid_pct_of_hosts": 5.78
+  },
+  "vs_previous": {
+    "previous_first_check": "2026-11-27T12:01:21.660Z",
+    "new_endpoints": 11496,
+    "gone_endpoints": 2287,
+    "valid_on_new_endpoints": 1353,
+    "existing_turned_valid": 288,
+    "existing_lost_valid": 47
+  }
+}
