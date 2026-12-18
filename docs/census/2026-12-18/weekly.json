@@ -1,0 +1,34 @@
+{
+  "checker_version": "0.7.3",
+  "checked": 68508,
+  "top_publishers": [
+    {
+      "namespace": "io.github.pipeworx-io",
+      "valid_cards": 2138
+    },
+    {
+      "namespace": "io.usefulapi",
+      "valid_cards": 2069
+    },
+    {
+      "namespace": "dev.cotlet",
+      "valid_cards": 984
+    }
+  ],
+  "without_top_three": {
+    "endpoints_checked": 63232,
+    "valid_cards": 3514,
+    "valid_pct_of_endpoints": 5.56,
+    "hosts_checked": 50405,
+    "hosts_with_valid_card": 3095,
+    "valid_pct_of_hosts": 6.14
+  },
+  "vs_previous": {
+    "previous_first_check": "2026-12-11T19:20:38.045Z",
+    "new_endpoints": 8598,
+    "gone_endpoints": 192,
+    "valid_on_new_endpoints": 2569,
+    "existing_turned_valid": 146,
+    "existing_lost_valid": 66
+  }
+}
