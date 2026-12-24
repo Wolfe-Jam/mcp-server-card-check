@@ -1,14 +1,14 @@
 # Server Card census: method and results
 
-A read-only census of every MCP Registry entry with a remote endpoint, checked for a Server Card with this repository's checker. First run: 2026-10-12, six days after [SEP-2127](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127) merged as Final on 2026-10-06. Second run: 2026-10-20, third run: 2026-10-24, fourth run: 2026-11-20 (weekly on Fridays from then), all with the same method.
+A read-only census of every MCP Registry entry with a remote endpoint, checked for a Server Card with this repository's checker. First run: 2026-10-12, six days after [SEP-2127](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127) merged as Final on 2026-10-06. Second run: 2026-10-20, third run: 2026-10-24, fourth run: 2026-11-20 (weekly on Fridays from then). Every published run is in [`census/`](census/); the tables below cover some of them.
 
 ## Method
 
 1. **Scope.** Every *latest* version in the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers) with a `streamable-http` remote, de-duplicated by URL. URLs with template variables (`{tenant}`) are skipped; they can't be requested as written.
-2. **Checks.** For each endpoint, `checkDiscovery` from this package with the v1 schema ([ext-server-card@526201bb](https://github.com/modelcontextprotocol/ext-server-card/tree/526201bbc80231daa40ffcdecfc9da4e54e5dc93)):
+2. **Checks.** For each endpoint, `checkDiscovery` from this package with the v1 schema ([ext-server-card@526201bb](https://github.com/modelcontextprotocol/ext-server-card/tree/526201bbc80231daa40ffcdecfc9da4e54e5dc93); from checker 0.5.0, [@28db12c9](https://github.com/modelcontextprotocol/ext-server-card/tree/28db12c9b4a379489d46e49bf1bd4a991f05c9b7), which adds `Remote.extensionsInfo`):
    - the card at `<url>/server-card`, else the AI Catalog's card entry at `/.well-known/ai-catalog.json`;
    - schema validity, the hosting headers (CORS, caching), and the catalog.
-3. **Read-only.** GET and OPTIONS only. The transport checks (POST) are skipped for every endpoint. One pass, at most 16 requests in flight, a 10-second timeout, and a User-Agent naming this repository.
+3. **Read-only.** GET and OPTIONS only. The transport checks (POST) are skipped for every endpoint. One pass, a 10-second timeout, at most 16 requests in flight (from 2026-11-25, the [weekly workflow](../.github/workflows/census.yml) splits the endpoints by host across parallel jobs, each with at most 8), and a User-Agent naming this repository.
 4. **Rate limits** (from the 2026-12-04 run, checker 0.7.3). A request answered HTTP 429 is retried once; if it is still 429, the checks that read it are recorded as not checked (`skip`), not failed, and listed in the row's `rate_limited`. After the main pass, each job re-checks those rows once more, one at a time with a 2-second pause. `json_cards_cors_rate_limited` counts the cards whose CORS still couldn't be read. Earlier runs counted a 429 as a CORS failure: on 2026-11-25, 939 of one publisher's 1,230 JSON cards (`io.usefulapi`) failed CORS on a 429 to the census's own requests, and on 2026-11-27, 1,417 of 1,506. Their CORS figures are lower bounds; the pass counts keep the same method, so the runs still compare.
 5. **Counting.** A *card* is a 200 response at a card location that parses as JSON. A *valid card* also passes the v1 schema. Endpoints that answer 200 with something that isn't JSON (catch-all pages) are counted separately.
 
@@ -112,6 +112,34 @@ Registry read: 2026-11-20 06:45 UTC (275,546 entries across all versions). Censu
 
 **Two new large emitters.** Besides the gateway above (`io.github.pipeworx-io`, 1,936 valid), `io.usefulapi` (1,078) and `dev.cotlet` (796, up from 24) now publish valid cards for many entries each. `io.usefulapi` puts every server on its own subdomain; the three account for 1,080 of the 2,616 hosts with a valid card. Without the three, valid cards went from 2.61% to 4.10% of endpoints and from 2.99% to 4.57% of hosts in four weeks. By namespace, where each publisher counts once, 3.05% → 4.81%.
 
+## Results, 2026-12-18
+
+Registry read: 2026-12-18 09:24 UTC (366,615 entries across all versions). Census window: 09:25–13:46 UTC. Both columns: checker v0.7.3, run in GitHub Actions, so they compare. The 2026-11-20 table above used checker v0.4.1 and the earlier schema snapshot (Method 2 and 4), so don't read these columns straight across from it. Full figures: [`census/2026-12-18/summary.json`](census/2026-12-18/summary.json).
+
+| | 2026-12-04 | 2026-12-18 |
+|---|---|---|
+| Endpoints checked | 56,233 | **68,508** (573 templated URLs skipped; 0 errors) |
+| Answered 200 at a card location | 11,267 | 13,959 |
+| …of which not JSON | 1,447 | 2,346 |
+| JSON cards | 9,820 | 11,613 |
+| **Schema-valid cards** | 7,507 (13.35%) | **8,705 (12.71%)** |
+| …from the three largest emitters | 4,985 | 5,191 |
+| **Valid, excluding the three largest emitters** | 2,522 of 51,248 (4.92%) | **3,514 of 63,232 (5.56%)** |
+| By distinct host | 4,099 of 43,114 (9.51%) | 5,166 of 52,476 (9.84%) |
+| **By distinct host, excluding the three largest emitters** | 2,232 of 41,247 (5.41%) | **3,095 of 50,405 (6.14%)** |
+| **By registry namespace** | 2,103 of 36,463 (5.77%) | **2,902 of 44,577 (6.51%)** |
+| Single-endpoint namespaces | 1,877 of 33,624 (5.58%) | 2,575 of 41,051 (6.27%) |
+| Valid cards at the reserved `<url>/server-card` path | 6,190 of 7,507 | 7,394 of 8,705 |
+| JSON cards with `Access-Control-Allow-Origin: *` | 8,105 of 9,820 | 9,769 of 11,613 |
+| JSON cards with all four CORS headers, 2026-10-12 method | 3,192 of 9,820 | 3,858 of 11,613 |
+| JSON cards with all four CORS headers, current rule | 3,116 of 9,820 | 3,743 of 11,613 |
+| JSON cards that answer the preflight | 6,950 of 9,820 | 8,230 of 11,613 |
+| JSON cards with an ETag that answers `If-None-Match` with 304 | 4,840 of 9,820 | 5,694 of 11,613 |
+
+In two weeks, without the three largest emitters, hosts checked grew by 22.2% and hosts with a valid card by 38.7%. The share of all endpoints with a valid card fell because those three added 206 valid cards while the census checked 12,275 more endpoints.
+
+The run between these two, finished on 2026-12-12, checked 60,102 of 62,270 endpoints before a job ran out of time, so it isn't published. `vs_previous` in [`census/2026-12-18/weekly.json`](census/2026-12-18/weekly.json) compares against that incomplete run. Most of the endpoints it missed belong to one gateway (`io.github.pipeworx-io`) and count there as new, so use the table above instead.
+
 ## Caveats
 
 - **Registry entries are not servers.** Several publishers put hundreds or thousands of entries behind one host. That's why the table counts by host and by namespace as well as by endpoint.
@@ -128,9 +156,10 @@ export CENSUS_DIR=./census-data && mkdir -p "$CENSUS_DIR"
 node scripts/census/registry.mjs       # the registry's remote endpoints (about 20 minutes)
 CONCURRENCY=16 node scripts/census/probe.mjs     # the checks, read-only (about 2.5 hours); resumable
 node scripts/census/summarize.mjs      # the figures above, as summary.json
+node scripts/census/weekly.mjs         # the rows about the three largest emitters, as weekly.json
 ```
 
-`summarize.mjs` reproduces every figure in the tables above from each run's rows exactly.
+Together, `summarize.mjs` and `weekly.mjs` reproduce the figures in the tables above from each run's rows.
 
 ## Comparing two versions
 
