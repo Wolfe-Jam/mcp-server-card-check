@@ -140,6 +140,34 @@ In two weeks, without the three largest emitters, hosts checked grew by 22.2% an
 
 The run between these two, finished on 2026-12-12, checked 60,102 of 62,270 endpoints before a job ran out of time, so it isn't published. `vs_previous` in [`census/2026-12-18/weekly.json`](census/2026-12-18/weekly.json) compares against that incomplete run. Most of the endpoints it missed belong to one gateway (`io.github.pipeworx-io`) and count there as new, so use the table above instead.
 
+## Results, 2026-12-25
+
+Registry read: 2026-12-25 10:11 UTC (396,716 entries across all versions). Census window: 10:11–13:57 UTC. Both columns: checker v0.7.3, run in GitHub Actions, so they compare. Full figures: [`census/2026-12-25/summary.json`](census/2026-12-25/summary.json).
+
+| | 2026-12-18 | 2026-12-25 |
+|---|---|---|
+| Endpoints checked | 68,508 | **75,349** (603 templated URLs skipped; 0 errors) |
+| Answered 200 at a card location | 13,959 | 15,317 |
+| …of which not JSON | 2,346 | 2,528 |
+| JSON cards | 11,613 | 12,789 |
+| **Schema-valid cards** | 8,705 (12.71%) | **9,531 (12.65%)** |
+| …from the three largest emitters | 5,191 | 5,255 |
+| **Valid, excluding the three largest emitters** | 3,514 of 63,232 (5.56%) | **4,276 of 70,009 (6.11%)** |
+| By distinct host | 5,166 of 52,476 (9.84%) | 5,840 of 58,080 (10.06%) |
+| **By distinct host, excluding the three largest emitters** | 3,095 of 50,405 (6.14%) | **3,756 of 55,996 (6.71%)** |
+| **By registry namespace** | 2,902 of 44,577 (6.51%) | **3,527 of 49,370 (7.14%)** |
+| Single-endpoint namespaces | 2,575 of 41,051 (6.27%) | 3,143 of 45,424 (6.92%) |
+| Valid cards at the reserved `<url>/server-card` path | 7,394 of 8,705 | 8,182 of 9,531 |
+| JSON cards with `Access-Control-Allow-Origin: *` | 9,769 of 11,613 | 10,866 of 12,789 |
+| JSON cards with all four CORS headers, 2026-10-12 method | 3,858 of 11,613 | 4,186 of 12,789 |
+| JSON cards with all four CORS headers, current rule | 3,743 of 11,613 | 4,038 of 12,789 |
+| JSON cards that answer the preflight | 8,230 of 11,613 | 8,963 of 12,789 |
+| JSON cards with an ETag that answers `If-None-Match` with 304 | 5,694 of 11,613 | 6,213 of 12,789 |
+
+In one week, without the three largest emitters, hosts checked grew by 11.1% and hosts with a valid card by 21.4%. Those three added 64 of the 826 additional valid cards. The share of all endpoints with a valid card fell slightly because only 606 of the 7,126 new endpoints (8.5%) have one.
+
+Since 2026-12-18, 7,126 endpoints are new, 606 of them with a valid card, and 285 are gone. Of the endpoints in both runs, 295 gained a valid card and 69 lost one. The previous run was complete, so these come straight from `vs_previous` in [`census/2026-12-25/weekly.json`](census/2026-12-25/weekly.json).
+
 ## Caveats
 
 - **Registry entries are not servers.** Several publishers put hundreds or thousands of entries behind one host. That's why the table counts by host and by namespace as well as by endpoint.
