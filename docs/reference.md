@@ -164,7 +164,7 @@ Registry read: 2026-12-25 10:11 UTC (396,716 entries across all versions). Censu
 | JSON cards that answer the preflight | 8,230 of 11,613 | 8,963 of 12,789 |
 | JSON cards with an ETag that answers `If-None-Match` with 304 | 5,694 of 11,613 | 6,213 of 12,789 |
 
-In one week, without the three largest emitters, hosts checked grew by 11.1% and hosts with a valid card by 21.4%. Those three added 64 of the 826 additional valid cards.
+In one week, without the three largest emitters, hosts checked grew by 11.1% and hosts with a valid card by 21.4%. Those three added 64 of the 826 additional valid cards. The share of all endpoints with a valid card fell slightly because only 606 of the 7,126 new endpoints (8.5%) have one.
 
 Since 2026-12-18, 7,126 endpoints are new, 606 of them with a valid card, and 285 are gone. Of the endpoints in both runs, 295 gained a valid card and 69 lost one. The previous run was complete, so these come straight from `vs_previous` in [`census/2026-12-25/weekly.json`](census/2026-12-25/weekly.json).
 
