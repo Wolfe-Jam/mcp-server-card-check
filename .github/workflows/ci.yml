@@ -24,6 +24,6 @@ jobs:
         run: npm run coverage:checks
       - run: npm run build
       - name: The validator file matches the schema
-        run: npm run build:validator && git diff --exit-code -- worker/validator.cjs
+        run: npm run build:validator && git diff --exit-code -- src/validator-standalone.cjs
       - name: Pack, install and run the bin (the npx path)
         run: npm run smoke
